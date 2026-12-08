@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { OrganizationEntityStatus, type BusinessUnit } from '@prisma/client';
 import { withDuplicateCompanyCodeConflict } from '../../common/prisma/duplicate-company-code';
 import { nextSequentialCode } from '../../common/sequential-code';
 import { AuditService } from '../../core/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { businessUnitDeleteBlockers } from './delete-blockers';
 import { ORG_AUDIT } from '../organization.constants';
 import { emptyToNull } from '../organization.helpers';
 import type {
@@ -96,6 +101,54 @@ export class BusinessUnitsService {
     });
 
     return updated;
+  }
+
+  async remove(
+    companyId: string,
+    userId: string,
+    id: string,
+  ): Promise<{ deleted: true }> {
+    const unit = await this.prisma.businessUnit.findFirst({
+      where: { id, companyId, deletedAt: null },
+    });
+    if (!unit) {
+      throw new NotFoundException('Business unit not found');
+    }
+
+    const whereLive = { companyId, deletedAt: null } as const;
+    const [areas, employees] = await Promise.all([
+      this.prisma.area.count({
+        where: { ...whereLive, businessUnitId: id },
+      }),
+      this.prisma.employee.count({
+        where: { ...whereLive, businessUnitId: id },
+      }),
+    ]);
+    const blocked = businessUnitDeleteBlockers({ areas, employees });
+    if (blocked) {
+      throw new BadRequestException(blocked);
+    }
+
+    await this.prisma.businessUnit.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        status: OrganizationEntityStatus.INACTIVE,
+        name: `eliminada-${id}`,
+        code: null,
+      },
+    });
+
+    await this.audit.create({
+      action: ORG_AUDIT.BUSINESS_UNIT_DELETED,
+      entity: 'BusinessUnit',
+      entityId: id,
+      company: { connect: { id: companyId } },
+      user: { connect: { id: userId } },
+      metadata: { id, name: unit.name, code: unit.code },
+    });
+
+    return { deleted: true };
   }
 
   private async requireInCompany(companyId: string, id: string): Promise<void> {

@@ -1,11 +1,18 @@
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { IsNumber, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { EVALUATION_COMMENT_MAX_LENGTH } from '../../performance.constants';
 
 export class UpsertEvaluationResponseDto {
   /** Snapshot PerformanceEvaluationScaleLevel id (not catalog). */
+  @IsOptional()
   @IsUUID()
-  scaleLevelId!: string;
+  scaleLevelId?: string;
+
+  /** Cumplimiento cuando la escala no tiene niveles (porcentaje o rango). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  ratingValue?: number;
 
   @IsOptional()
   @IsString()

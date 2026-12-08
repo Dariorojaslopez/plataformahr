@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -56,5 +57,15 @@ export class BusinessUnitsController {
       id,
       dto,
     );
+  }
+
+  @Delete(':id')
+  @RequirePermissions('organization.manage')
+  remove(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.businessUnitsService.remove(tenant.companyId, user.userId, id);
   }
 }

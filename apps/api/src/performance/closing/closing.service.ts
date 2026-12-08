@@ -41,7 +41,7 @@ export class ClosingService {
     }
     await this.assertParticipant(companyId, cycleId, subjectId);
 
-    const [employee, session, pdi, result, goals] = await Promise.all([
+    const [employee, session, pdi, result, goals, evaluations] = await Promise.all([
       this.prisma.employee.findFirst({
         where: { id: subjectId, companyId, deletedAt: null },
         select: { id: true, firstName: true, lastName: true },
@@ -87,6 +87,29 @@ export class ClosingService {
             orderBy: { title: 'asc' },
           })
         : Promise.resolve([]),
+      this.prisma.performanceEvaluation.findMany({
+        where: {
+          companyId,
+          cycleId,
+          employeeId: subjectId,
+          type: { in: ['SELF', 'MANAGER'] },
+        },
+        select: {
+          type: true,
+          competencies: {
+            orderBy: { order: 'asc' },
+            select: {
+              name: true,
+              response: {
+                select: {
+                  ratingValue: true,
+                  selectedScaleLevel: { select: { label: true, value: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
     ]);
     if (!employee) throw new NotFoundException('Colaborador no encontrado');
 
@@ -127,6 +150,7 @@ export class ClosingService {
             goalsAchievement: result.goalsAchievement?.toString() ?? null,
           }
         : null,
+      competencies: competencyScores(evaluations),
       goals: goals.map((goal) => ({
         id: goal.id,
         title: goal.title,
@@ -379,4 +403,34 @@ export class ClosingService {
       );
     }
   }
+}
+
+function competencyScores(
+  evaluations: Array<{
+    type: string;
+    competencies: Array<{
+      name: string;
+      response: {
+        ratingValue: number;
+        selectedScaleLevel: { label: string; value: number } | null;
+      } | null;
+    }>;
+  }>,
+) {
+  const manager = evaluations.find((item) => item.type === 'MANAGER');
+  const self = evaluations.find((item) => item.type === 'SELF');
+  const source =
+    manager && manager.competencies.length > 0 ? manager : self;
+  return (source?.competencies ?? []).map((item) => {
+    const level = item.response?.selectedScaleLevel;
+    const label = level?.label?.trim() ?? '';
+    const score =
+      label && label !== String(level?.value ?? '')
+        ? label
+        : label ||
+          (item.response?.ratingValue != null
+            ? String(item.response.ratingValue)
+            : '—');
+    return { name: item.name, score };
+  });
 }

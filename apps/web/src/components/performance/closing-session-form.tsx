@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCompanyId } from "@/hooks/use-company-id";
 import { getErrorMessage } from "@/lib/api/errors";
 import { performanceApi, performanceKeys } from "@/lib/api/performance";
+import { buildClosingReportHtml } from "@/lib/performance/closing-report";
 import { notifyError, notifySuccess } from "@/lib/ui/notify";
 
 type ClosingSessionData = Awaited<
@@ -66,13 +67,6 @@ function ClosingSessionFormBody({
     data.collaboratorObservations ?? "",
   );
   const [leader, setLeader] = useState(data.leaderObservations ?? "");
-  const [progressNotes, setProgressNotes] = useState(
-    data.pdi?.progressNotes ?? "",
-  );
-  const [strengths, setStrengths] = useState(data.pdi?.strengths ?? "");
-  const [improvements, setImprovements] = useState(
-    data.pdi?.improvements ?? "",
-  );
   const [strengthsOpportunities, setStrengthsOpportunities] = useState(
     data.strengthsOpportunities ?? "",
   );
@@ -84,10 +78,6 @@ function ClosingSessionFormBody({
         employeeId,
         collaboratorObservations: data.isSubject ? collaborator : undefined,
         leaderObservations: data.isSubject ? undefined : leader,
-        pdiProgressPercent: data.pdi?.progressPercent ?? 0,
-        pdiProgressNotes: progressNotes,
-        pdiStrengths: strengths,
-        pdiImprovements: improvements,
         strengthsOpportunities: data.isSubject ? strengthsOpportunities : undefined,
         comments: data.isSubject ? comments : undefined,
       }),
@@ -161,43 +151,6 @@ function ClosingSessionFormBody({
           </ul>
         )}
       </section>
-
-      {data.pdi ? (
-        <section className="space-y-3 rounded-lg border border-border p-4">
-          <h3 className="text-sm font-semibold">PDI</h3>
-          <p className="text-sm font-medium">{data.pdi.name}</p>
-          <div className="space-y-2">
-            <Label htmlFor="close-notes">Avances</Label>
-            <Textarea
-              id="close-notes"
-              value={progressNotes}
-              disabled={readOnly || !data.canEditPdi}
-              rows={3}
-              onChange={(event) => setProgressNotes(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="close-strengths">Fortalezas</Label>
-            <Textarea
-              id="close-strengths"
-              value={strengths}
-              disabled={readOnly || !data.canEditPdi}
-              rows={3}
-              onChange={(event) => setStrengths(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="close-improvements">Oportunidades de mejora</Label>
-            <Textarea
-              id="close-improvements"
-              value={improvements}
-              disabled={readOnly || !data.canEditPdi}
-              rows={3}
-              onChange={(event) => setImprovements(event.target.value)}
-            />
-          </div>
-        </section>
-      ) : null}
 
       <section className="space-y-3 rounded-lg border border-border p-4">
         <div className="space-y-2">
@@ -310,38 +263,25 @@ function printClosing(
 ) {
   const popup = window.open("", "_blank", "noopener,noreferrer");
   if (!popup) return;
-  const goals = data.goals
-    .map(
-      (goal) =>
-        `<li><strong>${escapeHtml(goal.title)}</strong> (${escapeHtml(goal.type ?? "")}) ${
-          goal.weight ? `peso ${escapeHtml(goal.weight)}` : ""
-        } ${goal.ratings
-          .map(
-            (rating) =>
-              `${escapeHtml(rating.type)}: ${escapeHtml(rating.label ?? String(rating.value ?? "—"))}`,
-          )
-          .join(", ")}</li>`,
-    )
-    .join("");
-  popup.document.write(`<!doctype html><html><head><title>Resultado de evaluación</title></head><body>
-    <h1>Resultado de evaluación</h1>
-    <p>${escapeHtml(data.employee.firstName)} ${escapeHtml(data.employee.lastName)}</p>
-    <p>Resultado general: ${escapeHtml(data.result?.overallScore ?? "—")}</p>
-    <p>Competencias: ${escapeHtml(data.result?.competencyScore ?? "—")}</p>
-    <p>Objetivos: ${escapeHtml(data.result?.goalsAchievement ?? "—")}</p>
-    <h2>Objetivos</h2><ul>${goals}</ul>
-    <h2>Fortalezas y oportunidades</h2><p>${escapeHtml(extra.strengthsOpportunities)}</p>
-    ${extra.comments.trim() ? `<h2>Comentarios</h2><p>${escapeHtml(extra.comments)}</p>` : ""}
-    <p>${data.acceptedAt ? "El colaborador aceptó los resultados obtenidos." : "Pendiente de aceptación del colaborador."}</p>
-  </body></html>`);
+  popup.document.write(
+    buildClosingReportHtml({
+      employeeName: `${data.employee.firstName} ${data.employee.lastName}`.trim(),
+      overallScore: data.result?.overallScore ?? null,
+      competencyScore: data.result?.competencyScore ?? null,
+      goalsAchievement: data.result?.goalsAchievement ?? null,
+      goals: data.goals.map((goal) => ({
+        title: goal.title,
+        type: goal.type ?? "INDIVIDUAL",
+        weight: goal.weight ?? null,
+        ratings: goal.ratings,
+      })),
+      competencies: data.competencies ?? [],
+      strengthsOpportunities: extra.strengthsOpportunities,
+      comments: extra.comments,
+      accepted: Boolean(data.acceptedAt),
+    }),
+  );
   popup.document.close();
   popup.focus();
   popup.print();
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }

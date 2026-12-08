@@ -10,6 +10,7 @@ export type CompetencyFormValues = {
   description: string;
   status: OrganizationEntityStatus;
   jobLevelId: string;
+  defaultScaleId: string;
 };
 
 export const emptyCompetencyForm = (): CompetencyFormValues => ({
@@ -17,6 +18,7 @@ export const emptyCompetencyForm = (): CompetencyFormValues => ({
   description: "",
   status: "ACTIVE",
   jobLevelId: "",
+  defaultScaleId: "",
 });
 
 export function competencyToForm(item: Competency): CompetencyFormValues {
@@ -25,6 +27,7 @@ export function competencyToForm(item: Competency): CompetencyFormValues {
     description: item.description ?? "",
     status: item.status,
     jobLevelId: item.jobLevels?.[0]?.id ?? "",
+    defaultScaleId: item.defaultScaleId ?? "",
   };
 }
 
@@ -41,6 +44,7 @@ export function toCreateCompetencyPayload(
     description: optional(values.description),
     status: values.status,
     jobLevelId: values.jobLevelId,
+    defaultScaleId: optional(values.defaultScaleId),
   };
 }
 
@@ -52,6 +56,7 @@ export function toUpdateCompetencyPayload(
     description: optional(values.description) ?? null,
     status: values.status,
     jobLevelId: values.jobLevelId || null,
+    defaultScaleId: values.defaultScaleId || null,
   };
 }
 

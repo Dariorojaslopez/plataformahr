@@ -33,6 +33,7 @@ import type {
   PerformanceResultEmployeeDetail,
   SaveEvaluationResponseInput,
   SaveEvaluationResponseResult,
+  SaveGoalRatingInput,
   SaveGoalDefinitionInput,
   GoalDefinitionWorkspace,
   GoalProgressStatus,
@@ -443,6 +444,7 @@ export const performanceApi = {
         progressStatus: string;
         ratings: Array<{ type: string; label: string | null; value: number | null }>;
       }>;
+      competencies: Array<{ name: string; score: string }>;
       pdi: {
         name: string;
         competencyName: string | null;
@@ -552,7 +554,7 @@ export const performanceApi = {
   saveGoalRating: (
     evaluationId: string,
     goalId: string,
-    body: SaveEvaluationResponseInput,
+    body: SaveGoalRatingInput,
   ) =>
     apiRequest<SaveEvaluationResponseResult>(
       `/performance/evaluations/${evaluationId}/goals/${goalId}/response`,

@@ -186,7 +186,7 @@ export class GoalCyclesService {
     });
     if (unresolvedGoals > 0) {
       throw new BadRequestException(
-        'Cannot close cycle while ACTIVE or DRAFT goals remain (all goals must be COMPLETED or CANCELLED)',
+        'No se puede cerrar el periodo mientras queden objetivos activos o en borrador. Todos deben estar completados o cancelados.',
       );
     }
     return this.transition(

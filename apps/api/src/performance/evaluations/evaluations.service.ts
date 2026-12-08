@@ -25,11 +25,13 @@ import {
 import {
   canAccessEvaluation,
   canRespondToEvaluation,
+  evaluationIncludesGoals,
 } from '../evaluation-access';
 import {
   calculateEvaluationScore,
   ScoreCalculationError,
 } from '../evaluation-score';
+import { ratingForOpenScale } from '../goal-open-scale';
 import { PERFORMANCE_AUDIT } from '../performance.constants';
 import { decimalToString } from '../performance.helpers';
 import type { UpsertEvaluationResponseDto } from './dto/evaluation-response.dto';
@@ -507,6 +509,11 @@ export class EvaluationsService {
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await this.lockEvaluation(tx, companyId, evaluationId);
       this.assertWritableEvaluation(locked);
+      if (!evaluationIncludesGoals(locked.type)) {
+        throw new ForbiddenException(
+          'Solo la autoevaluación y el líder califican objetivos',
+        );
+      }
       if (
         !canRespondToEvaluation({
           actorEmployeeId: actorEmployee.id,
@@ -541,20 +548,8 @@ export class EvaluationsService {
       );
       const goal = goals.find((row) => row.id === goalId);
       if (!goal) throw new NotFoundException('Objetivo no encontrado');
-      if (!goal.scaleId) {
+      if (!goal.scale) {
         throw new BadRequestException('El objetivo no tiene escala');
-      }
-      const level = await tx.competencyScaleLevel.findFirst({
-        where: {
-          id: dto.scaleLevelId,
-          scaleId: goal.scaleId,
-          companyId,
-        },
-      });
-      if (!level) {
-        throw new BadRequestException(
-          'El nivel no pertenece a la escala del objetivo',
-        );
       }
       const comment =
         dto.comment === undefined
@@ -562,19 +557,20 @@ export class EvaluationsService {
           : dto.comment == null || dto.comment.trim() === ''
             ? null
             : dto.comment.trim();
+      const scored = await this.resolveGoalScore(tx, companyId, goal.scale, dto);
       const rating = await tx.performanceGoalRating.upsert({
         where: { evaluationId_goalId: { evaluationId, goalId } },
         create: {
           companyId,
           evaluationId,
           goalId,
-          selectedScaleLevelId: level.id,
-          ratingValue: level.value,
+          selectedScaleLevelId: scored.selectedScaleLevelId,
+          ratingValue: scored.ratingValue,
           comment: comment ?? null,
         },
         update: {
-          selectedScaleLevelId: level.id,
-          ratingValue: level.value,
+          selectedScaleLevelId: scored.selectedScaleLevelId,
+          ratingValue: scored.ratingValue,
           ...(comment !== undefined ? { comment } : {}),
         },
       });
@@ -682,21 +678,29 @@ export class EvaluationsService {
         });
       }
 
-      const assignedGoals = await this.assignedIndividualGoals(
-        tx,
-        companyId,
-        locked.cycleId,
-        locked.employeeId,
-      );
+      const assignedGoals = evaluationIncludesGoals(locked.type)
+        ? await this.assignedIndividualGoals(
+            tx,
+            companyId,
+            locked.cycleId,
+            locked.employeeId,
+          )
+        : [];
       const rateableGoals = assignedGoals.filter((goal) => goal.scaleId);
       if (rateableGoals.length > 0) {
         const ratings = await tx.performanceGoalRating.findMany({
           where: { evaluationId, companyId },
-          select: { goalId: true, selectedScaleLevelId: true },
+          select: {
+            goalId: true,
+            selectedScaleLevelId: true,
+            ratingValue: true,
+          },
         });
         const rated = new Set(
           ratings
-            .filter((row) => row.selectedScaleLevelId)
+            .filter(
+              (row) => row.selectedScaleLevelId != null || row.ratingValue != null,
+            )
             .map((row) => row.goalId),
         );
         const missingGoals = rateableGoals.filter(
@@ -1134,12 +1138,15 @@ export class EvaluationsService {
     type: PerformanceEvaluationType;
     cycle: MineCycleRecord;
   }) {
-    const goals = await this.assignedIndividualGoals(
-      this.prisma,
-      evaluation.companyId,
-      evaluation.cycleId,
-      evaluation.employeeId,
-    );
+    const includeGoals = evaluationIncludesGoals(evaluation.type);
+    const goals = includeGoals
+      ? await this.assignedIndividualGoals(
+          this.prisma,
+          evaluation.companyId,
+          evaluation.cycleId,
+          evaluation.employeeId,
+        )
+      : [];
     const ratings = await this.prisma.performanceGoalRating.findMany({
       where: { evaluationId: evaluation.id },
     });
@@ -1161,6 +1168,15 @@ export class EvaluationsService {
           ? {
               id: goal.scale.id,
               name: goal.scale.name,
+              format: goal.scale.format,
+              minValue:
+                goal.scale.minValue != null
+                  ? decimalToString(goal.scale.minValue)
+                  : null,
+              maxValue:
+                goal.scale.maxValue != null
+                  ? decimalToString(goal.scale.maxValue)
+                  : null,
               levels: goal.scale.levels.map((level) => ({
                 id: level.id,
                 value: level.value,
@@ -1246,7 +1262,8 @@ export class EvaluationsService {
       where: { id: evaluation.cycleId, companyId: evaluation.companyId },
       select: { goalCycleId: true },
     });
-    const organizationalGoals = cycle?.goalCycleId
+    const organizationalGoals =
+      includeGoals && cycle?.goalCycleId
       ? await this.prisma.goal.findMany({
           where: {
             companyId: evaluation.companyId,
@@ -1302,6 +1319,50 @@ export class EvaluationsService {
             : null,
           comment: row.competencyComment,
         })),
+    };
+  }
+
+  private async resolveGoalScore(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    scale: {
+      id: string;
+      minValue: Prisma.Decimal | null;
+      maxValue: Prisma.Decimal | null;
+      levels: Array<{ id: string }>;
+    },
+    dto: UpsertEvaluationResponseDto,
+  ): Promise<{ selectedScaleLevelId: string | null; ratingValue: number }> {
+    if (scale.levels.length > 0) {
+      if (!dto.scaleLevelId) {
+        throw new BadRequestException(
+          'Selecciona un nivel de la escala del objetivo',
+        );
+      }
+      const level = await tx.competencyScaleLevel.findFirst({
+        where: {
+          id: dto.scaleLevelId,
+          scaleId: scale.id,
+          companyId,
+        },
+      });
+      if (!level) {
+        throw new BadRequestException(
+          'El nivel no pertenece a la escala del objetivo',
+        );
+      }
+      return { selectedScaleLevelId: level.id, ratingValue: level.value };
+    }
+
+    const min = scale.minValue != null ? Number(scale.minValue.toString()) : null;
+    const max = scale.maxValue != null ? Number(scale.maxValue.toString()) : null;
+    return {
+      selectedScaleLevelId: null,
+      ratingValue: ratingForOpenScale({
+        ratingValue: dto.ratingValue,
+        min,
+        max,
+      }),
     };
   }
 

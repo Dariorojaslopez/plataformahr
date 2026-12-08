@@ -175,10 +175,12 @@ export function GoalDefinitionForm({
   cycleId,
   followUpMode = false,
   forceReadOnly = false,
+  pdiOnly = false,
 }: {
   cycleId: string;
   followUpMode?: boolean;
   forceReadOnly?: boolean;
+  pdiOnly?: boolean;
 }) {
   const companyId = useCompanyId();
   const query = useQuery({
@@ -212,6 +214,7 @@ export function GoalDefinitionForm({
       cycleId={cycleId}
       followUpMode={followUpMode}
       forceReadOnly={forceReadOnly}
+      pdiOnly={pdiOnly}
       data={query.data}
     />
   );
@@ -221,11 +224,13 @@ function GoalDefinitionFormBody({
   cycleId,
   followUpMode = false,
   forceReadOnly = false,
+  pdiOnly = false,
   data,
 }: {
   cycleId: string;
   followUpMode?: boolean;
   forceReadOnly?: boolean;
+  pdiOnly?: boolean;
   data: GoalDefinitionWorkspace;
 }) {
   const companyId = useCompanyId();
@@ -234,15 +239,20 @@ function GoalDefinitionFormBody({
   const [individual, setIndividual] = useState(initial.individual);
   const [cascaded, setCascaded] = useState(initial.cascaded);
   const [pdi, setPdi] = useState(initial.pdi);
+  const [followUpDate, setFollowUpDate] = useState(data.followUpDate ?? "");
   const returnedForEdit =
     data.reviewStatus === "REJECTED" && !data.submittedAt;
   const structureEditable =
     (Boolean(data.editable) && !forceReadOnly) || returnedForEdit;
   const progressEditable =
-    Boolean(data?.progressEditable || data?.editable) && !forceReadOnly;
+    Boolean(data?.progressEditable || data?.editable) &&
+    !forceReadOnly &&
+    !pdiOnly &&
+    !data.followUpLocked;
+  const pdiEditable = !forceReadOnly;
   const canAddFinished =
     Boolean(followUpMode && data?.canAddFinishedGoal) && !forceReadOnly;
-  const readOnly = !structureEditable && !progressEditable;
+  const readOnly = !structureEditable && !progressEditable && !pdiEditable;
   const [editComment, setEditComment] = useState("");
 
   function applyWorkspace(workspace: GoalDefinitionWorkspace) {
@@ -398,15 +408,27 @@ function GoalDefinitionFormBody({
   }
 
   function draftPayload(): SaveGoalDefinitionInput {
-    return buildPayload(
+    const body = buildPayload(
       individual.filter((row) => goalRowTouched(row, false)),
       cascaded.filter((row) => goalRowTouched(row, true)),
       pdi,
     );
+    if (followUpMode && !pdiOnly && !data.followUpLocked) {
+      body.followUpDate = followUpDate || null;
+      body.lockFollowUp = true;
+    }
+    return body;
   }
 
   function handleSave() {
-    const message = validate(false);
+    if (followUpMode && !pdiOnly && !data.followUpLocked && !followUpDate) {
+      notifyError(
+        new Error("Selecciona la fecha del seguimiento."),
+        "Selecciona la fecha del seguimiento.",
+      );
+      return;
+    }
+    const message = pdiOnly ? null : validate(false);
     if (message) {
       notifyError(new Error(message), message);
       return;
@@ -425,14 +447,20 @@ function GoalDefinitionFormBody({
 
   return (
     <div className="space-y-6">
-      {data.submittedAt ? (
+      {pdiOnly ? (
+        <p className="text-sm text-muted-foreground">
+          El plan de desarrollo sigue editable en esta fase.
+        </p>
+      ) : data.submittedAt ? (
         <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
           {data.reviewStatus === "APPROVED"
-            ? "Tu líder aprobó los objetivos. Quedaron bloqueados."
-            : "Definición enviada a aprobación. Los objetivos quedaron bloqueados."}
-          {progressEditable
-            ? " Puedes actualizar el estado de avance en el seguimiento."
-            : null}
+            ? "Tu líder aprobó los objetivos. Quedaron bloqueados. El plan de desarrollo sigue editable."
+            : "Definición enviada a aprobación. Los objetivos quedaron bloqueados. El plan de desarrollo sigue editable."}
+          {data.followUpLocked
+            ? ` El seguimiento quedó registrado${data.followUpDate ? ` el ${data.followUpDate}` : ""} y quedó bloqueado.`
+            : progressEditable
+              ? " Puedes actualizar el estado de avance en el seguimiento."
+              : null}
         </p>
       ) : data.reviewStatus === "REJECTED" ? (
         <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
@@ -451,7 +479,24 @@ function GoalDefinitionFormBody({
         </p>
       )}
 
-      {data.organizationalGoals.length > 0 ? (
+      {followUpMode && !pdiOnly ? (
+        <div className="space-y-2">
+          <Label htmlFor="follow-up-date">Fecha del seguimiento</Label>
+          <Input
+            id="follow-up-date"
+            type="date"
+            value={followUpDate}
+            disabled={Boolean(data.followUpLocked)}
+            onChange={(event) => setFollowUpDate(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Al guardar, el seguimiento queda bloqueado. El plan de desarrollo
+            sigue editable.
+          </p>
+        </div>
+      ) : null}
+
+      {!pdiOnly && data.organizationalGoals.length > 0 ? (
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">Objetivos organizacionales</h3>
           <p className="text-xs text-muted-foreground">
@@ -476,7 +521,7 @@ function GoalDefinitionFormBody({
         </section>
       ) : null}
 
-      {data.assignedFromCascade.length > 0 ? (
+      {!pdiOnly && data.assignedFromCascade.length > 0 ? (
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">Objetivos asignados</h3>
           <p className="text-xs text-muted-foreground">
@@ -515,6 +560,8 @@ function GoalDefinitionFormBody({
         </section>
       ) : null}
 
+      {!pdiOnly ? (
+      <>
       <GoalDraftList
         title="Objetivos individuales"
         description="Crea los objetivos propios de este ciclo."
@@ -560,6 +607,8 @@ function GoalDefinitionFormBody({
           cascade
         />
       ) : null}
+      </>
+      ) : null}
 
       {structureEditable ? (
         <div className="flex justify-end">
@@ -581,7 +630,9 @@ function GoalDefinitionFormBody({
         competencies={data.competencies}
         structureEditable={structureEditable}
         progressEditable={progressEditable}
+        pdiEditable={pdiEditable}
         followUpMode={followUpMode}
+        showNotes={followUpMode || pdiOnly}
       />
 
       {readOnly ? null : (
@@ -606,9 +657,13 @@ function GoalDefinitionFormBody({
         </div>
       )}
 
-      {followUpMode && data.canRequestEdit ? (
+      {followUpMode && !pdiOnly && data.canRequestEdit ? (
         <div className="space-y-2 rounded-lg border border-border p-4">
           <Label htmlFor="edit-request">Solicitar edición al líder</Label>
+          <p className="text-sm text-muted-foreground">
+            Si requieres editar tus objetivos luego de la aprobación debes
+            pedir aprobación a tu líder.
+          </p>
           <Textarea
             id="edit-request"
             value={editComment}
@@ -625,7 +680,7 @@ function GoalDefinitionFormBody({
           </Button>
         </div>
       ) : null}
-      {data.pendingEditRequest ? (
+      {!pdiOnly && data.pendingEditRequest ? (
         <p className="text-sm text-muted-foreground">
           Solicitud de edición pendiente de tu líder.
         </p>
@@ -1018,17 +1073,23 @@ function PdiFields({
   competencies,
   structureEditable,
   progressEditable,
+  pdiEditable,
   followUpMode = false,
+  showNotes = false,
 }: {
   pdi: DraftPdi;
   onChange: (next: DraftPdi) => void;
   competencies: GoalDefinitionWorkspace["competencies"];
   structureEditable: boolean;
   progressEditable: boolean;
+  pdiEditable?: boolean;
   followUpMode?: boolean;
+  showNotes?: boolean;
 }) {
   const status = pdiStatusFromPercent(pdi.progressPercent);
   const percent = clampProgressPercent(pdi.progressPercent);
+  const bodyEditable = pdiEditable ?? structureEditable;
+  const progressOpen = bodyEditable || progressEditable;
 
   return (
     <section className="space-y-4 rounded-lg border border-border p-4">
@@ -1045,7 +1106,7 @@ function PdiFields({
         <Input
           id="pdi-name"
           value={pdi.name}
-          disabled={!structureEditable}
+          disabled={!bodyEditable}
           onChange={(event) => onChange({ ...pdi, name: event.target.value })}
         />
       </div>
@@ -1060,14 +1121,14 @@ function PdiFields({
         }))}
         allowEmpty
         emptyLabel="Ninguna"
-        disabled={!structureEditable}
+        disabled={!bodyEditable}
       />
       <div className="space-y-2">
         <Label htmlFor="pdi-70">Acciones del 70 (experiencia)</Label>
         <Textarea
           id="pdi-70"
           value={pdi.actions70}
-          disabled={!structureEditable}
+          disabled={!bodyEditable}
           rows={3}
           onChange={(event) =>
             onChange({ ...pdi, actions70: event.target.value })
@@ -1079,7 +1140,7 @@ function PdiFields({
         <Textarea
           id="pdi-20"
           value={pdi.actions20}
-          disabled={!structureEditable}
+          disabled={!bodyEditable}
           rows={3}
           onChange={(event) =>
             onChange({ ...pdi, actions20: event.target.value })
@@ -1091,7 +1152,7 @@ function PdiFields({
         <Textarea
           id="pdi-10"
           value={pdi.actions10}
-          disabled={!structureEditable}
+          disabled={!bodyEditable}
           rows={3}
           onChange={(event) =>
             onChange({ ...pdi, actions10: event.target.value })
@@ -1103,7 +1164,7 @@ function PdiFields({
         <Textarea
           id="pdi-obs"
           value={pdi.observations}
-          disabled={!structureEditable}
+          disabled={!bodyEditable}
           rows={3}
           onChange={(event) =>
             onChange({ ...pdi, observations: event.target.value })
@@ -1121,7 +1182,7 @@ function PdiFields({
           min={0}
           max={100}
           value={percent}
-          disabled={!progressEditable}
+          disabled={!progressOpen}
           onChange={(event) =>
             onChange({
               ...pdi,
@@ -1138,14 +1199,14 @@ function PdiFields({
           Completado
         </p>
       </div>
-      {followUpMode ? (
+      {followUpMode || showNotes ? (
         <>
           <div className="space-y-2">
             <Label htmlFor="pdi-notes">Avances</Label>
             <Textarea
               id="pdi-notes"
               value={pdi.progressNotes}
-              disabled={!progressEditable}
+              disabled={!progressOpen}
               rows={3}
               onChange={(event) =>
                 onChange({ ...pdi, progressNotes: event.target.value })
@@ -1157,7 +1218,7 @@ function PdiFields({
             <Textarea
               id="pdi-strengths"
               value={pdi.strengths}
-              disabled={!progressEditable}
+              disabled={!progressOpen}
               rows={3}
               onChange={(event) =>
                 onChange({ ...pdi, strengths: event.target.value })
@@ -1169,7 +1230,7 @@ function PdiFields({
             <Textarea
               id="pdi-improvements"
               value={pdi.improvements}
-              disabled={!progressEditable}
+              disabled={!progressOpen}
               rows={3}
               onChange={(event) =>
                 onChange({ ...pdi, improvements: event.target.value })

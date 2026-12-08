@@ -25,53 +25,59 @@ const competency: Competency = {
 };
 
 describe("competency form payloads", () => {
-  it("starts empty without code or scale", () => {
+  it("starts empty with a scale field", () => {
     expect(emptyCompetencyForm()).toEqual({
       name: "",
       description: "",
       status: "ACTIVE",
       jobLevelId: "",
+      defaultScaleId: "",
     });
   });
 
-  it("loads the assigned job level and omits code and default scale", () => {
+  it("loads the assigned job level and default scale", () => {
     expect(competencyToForm(competency)).toEqual({
       name: "Liderazgo",
       description: "Guía equipos",
       status: "ACTIVE",
       jobLevelId: "jl-1",
+      defaultScaleId: "scale-1",
     });
   });
 
-  it("creates with the selected job level and no scale", () => {
+  it("creates with the selected job level and scale", () => {
     expect(
       toCreateCompetencyPayload({
         name: " Liderazgo ",
         description: " Guía equipos ",
         status: "ACTIVE",
         jobLevelId: "jl-1",
+        defaultScaleId: "scale-1",
       }),
     ).toEqual({
       name: "Liderazgo",
       description: "Guía equipos",
       status: "ACTIVE",
       jobLevelId: "jl-1",
+      defaultScaleId: "scale-1",
     });
   });
 
-  it("updates the assigned job level", () => {
+  it("updates the assigned job level and clears the scale", () => {
     expect(
       toUpdateCompetencyPayload({
         name: "Liderazgo",
         description: "",
         status: "INACTIVE",
         jobLevelId: "jl-2",
+        defaultScaleId: "",
       }),
     ).toEqual({
       name: "Liderazgo",
       description: null,
       status: "INACTIVE",
       jobLevelId: "jl-2",
+      defaultScaleId: null,
     });
   });
 

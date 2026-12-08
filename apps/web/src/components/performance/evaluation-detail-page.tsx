@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/error-state";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,7 +39,10 @@ import {
   isCompetencyDirty,
   requiredMissingCompetencies,
 } from "@/lib/performance/response-workspace";
-import { mapSnapshotCompetenciesForDisplay } from "@/lib/performance/snapshot-view";
+import {
+  mapSnapshotCompetenciesForDisplay,
+  scaleLevelCaption,
+} from "@/lib/performance/snapshot-view";
 import type { SnapshotCompetencyView } from "@/lib/performance/snapshot-view";
 import { notifyError, notifySuccess } from "@/lib/ui/notify";
 
@@ -48,6 +52,7 @@ function personName(row: { firstName: string; lastName: string }): string {
 
 type LocalDraft = {
   selectedScaleLevelId: string | null;
+  ratingValue?: string;
   comment: string;
 };
 
@@ -132,14 +137,14 @@ export function EvaluationDetailPageClient({
   const saveGoalMutation = useMutation({
     mutationFn: (args: {
       goalId: string;
-      scaleLevelId: string;
       comment: string;
+      scaleLevelId?: string;
+      ratingValue?: number;
     }) =>
       performanceApi.saveGoalRating(evaluationId, args.goalId, {
-        ...buildSaveResponsePayload({
-          scaleLevelId: args.scaleLevelId,
-          comment: args.comment,
-        }),
+        ...(args.scaleLevelId ? { scaleLevelId: args.scaleLevelId } : {}),
+        ...(args.ratingValue != null ? { ratingValue: args.ratingValue } : {}),
+        comment: args.comment.trim() ? args.comment.trim() : null,
       }),
     onSuccess: async (_data, vars) => {
       setGoalDrafts((prev) => {
@@ -205,6 +210,8 @@ export function EvaluationDetailPageClient({
   }
 
   const evaluation = detailQuery.data;
+  const showsGoals =
+    evaluation.type === "SELF" || evaluation.type === "MANAGER";
   const competencies = mapSnapshotCompetenciesForDisplay(
     evaluation.competencies,
   );
@@ -363,7 +370,7 @@ export function EvaluationDetailPageClient({
         </div>
       )}
 
-      {(evaluation.organizationalGoals ?? []).length > 0 ? (
+      {showsGoals && (evaluation.organizationalGoals ?? []).length > 0 ? (
         <section className="space-y-2 rounded-lg border border-border bg-card p-4">
           <h2 className="text-lg font-semibold">Objetivos organizacionales</h2>
           <p className="text-sm text-muted-foreground">
@@ -409,15 +416,20 @@ export function EvaluationDetailPageClient({
         </section>
       ) : null}
 
-      {(evaluation.goals ?? []).length > 0 ? (
+      {showsGoals && (evaluation.goals ?? []).length > 0 ? (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Objetivos</h2>
           {(evaluation.goals ?? []).map((goal) => {
             const draft =
               goalDrafts[goal.id] ?? {
                 selectedScaleLevelId: goal.response?.selectedScaleLevelId ?? null,
+                ratingValue:
+                  goal.response?.ratingValue != null
+                    ? String(goal.response.ratingValue)
+                    : "",
                 comment: goal.response?.comment ?? "",
               };
+            const usesLevels = (goal.scale?.levels.length ?? 0) > 0;
             return (
               <article
                 key={goal.id}
@@ -430,7 +442,7 @@ export function EvaluationDetailPageClient({
                   {goal.startDate ? ` · ${goal.startDate}` : ""}
                   {goal.endDate ? ` a ${goal.endDate}` : ""}
                 </p>
-                {goal.scale ? (
+                {goal.scale && usesLevels ? (
                   <select
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     disabled={!editable}
@@ -448,10 +460,37 @@ export function EvaluationDetailPageClient({
                     <option value="">Selecciona un nivel</option>
                     {goal.scale.levels.map((level) => (
                       <option key={level.id} value={level.id}>
-                        {level.label} ({level.value})
+                        {scaleLevelCaption(level)}
                       </option>
                     ))}
                   </select>
+                ) : goal.scale ? (
+                  <div className="space-y-1">
+                    <Label htmlFor={`goal-score-${goal.id}`}>
+                      Cumplimiento
+                      {goal.scale.minValue != null && goal.scale.maxValue != null
+                        ? ` (${goal.scale.minValue}–${goal.scale.maxValue})`
+                        : ""}
+                    </Label>
+                    <Input
+                      id={`goal-score-${goal.id}`}
+                      type="number"
+                      inputMode="decimal"
+                      disabled={!editable}
+                      min={goal.scale.minValue ?? undefined}
+                      max={goal.scale.maxValue ?? undefined}
+                      value={draft.ratingValue ?? ""}
+                      onChange={(event) =>
+                        setGoalDrafts((prev) => ({
+                          ...prev,
+                          [goal.id]: {
+                            ...draft,
+                            ratingValue: event.target.value,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     Este objetivo no tiene escala.
@@ -469,7 +508,10 @@ export function EvaluationDetailPageClient({
                     }))
                   }
                 />
-                {editable && draft.selectedScaleLevelId ? (
+                {editable &&
+                (usesLevels
+                  ? draft.selectedScaleLevelId
+                  : (draft.ratingValue ?? "").trim()) ? (
                   <Button
                     type="button"
                     size="sm"
@@ -478,13 +520,30 @@ export function EvaluationDetailPageClient({
                       saveGoalMutation.isPending &&
                       saveGoalMutation.variables?.goalId === goal.id
                     }
-                    onClick={() =>
+                    onClick={() => {
+                      if (usesLevels) {
+                        if (!draft.selectedScaleLevelId) return;
+                        saveGoalMutation.mutate({
+                          goalId: goal.id,
+                          scaleLevelId: draft.selectedScaleLevelId,
+                          comment: draft.comment,
+                        });
+                        return;
+                      }
+                      const value = Number(draft.ratingValue ?? "");
+                      if (!Number.isFinite(value)) {
+                        notifyError(
+                          new Error("Cumplimiento inválido"),
+                          "Escribe el valor de cumplimiento.",
+                        );
+                        return;
+                      }
                       saveGoalMutation.mutate({
                         goalId: goal.id,
-                        scaleLevelId: draft.selectedScaleLevelId!,
+                        ratingValue: value,
                         comment: draft.comment,
-                      })
-                    }
+                      });
+                    }}
                   >
                     Guardar
                   </Button>
@@ -713,7 +772,7 @@ function CompetencyCard({
                     />
                     <span>
                       <span className="font-medium">
-                        {level.value} — {level.label}
+                        {scaleLevelCaption(level)}
                       </span>
                       {level.description ? (
                         <span className="mt-1 block text-muted-foreground">
@@ -759,7 +818,7 @@ function CompetencyCard({
           <p>
             <span className="text-muted-foreground">Nivel seleccionado: </span>
             {selectedLevel
-              ? `${selectedLevel.value} — ${selectedLevel.label}`
+              ? scaleLevelCaption(selectedLevel)
               : "Sin respuesta"}
           </p>
           {competency.response?.comment ? (
@@ -785,7 +844,7 @@ function CompetencyCard({
                   className="rounded-md border border-border bg-muted/30 px-3 py-2"
                 >
                   <span className="font-medium">
-                    {level.value} · {level.label}
+                    {scaleLevelCaption(level)}
                   </span>
                 </li>
               ))}

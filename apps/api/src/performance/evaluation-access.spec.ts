@@ -7,6 +7,7 @@ import {
   canAccessEvaluation,
   canExcludeParticipant,
   canRespondToEvaluation,
+  evaluationIncludesGoals,
   NO_DIRECT_MANAGER,
   resolveEvaluatorForType,
   snapshotFingerprint,
@@ -146,6 +147,17 @@ describe('evaluation access helpers', () => {
       }),
     ).toBeNull();
     expect(NO_DIRECT_MANAGER).toBe('NO_DIRECT_MANAGER');
+    expect(evaluationIncludesGoals(PerformanceEvaluationType.SELF)).toBe(true);
+    expect(evaluationIncludesGoals(PerformanceEvaluationType.MANAGER)).toBe(
+      true,
+    );
+    expect(evaluationIncludesGoals(PerformanceEvaluationType.PEER)).toBe(false);
+    expect(evaluationIncludesGoals(PerformanceEvaluationType.REPORT)).toBe(
+      false,
+    );
+    expect(evaluationIncludesGoals(PerformanceEvaluationType.CLIENT)).toBe(
+      false,
+    );
 
     const snap: SnapshotCompetencyInput[] = [
       {

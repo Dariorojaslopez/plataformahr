@@ -101,6 +101,16 @@ export function canAccessEvaluation(params: {
  * menu access can include people whose role lacks performance.evaluation.respond.
  * Manage alone never impersonates an evaluator.
  */
+/** Self-evaluation and the direct leader rate goals. Other evaluators only rate competencies. */
+export function evaluationIncludesGoals(
+  type: PerformanceEvaluationType,
+): boolean {
+  return (
+    type === PerformanceEvaluationType.SELF ||
+    type === PerformanceEvaluationType.MANAGER
+  );
+}
+
 export function canRespondToEvaluation(params: {
   actorEmployeeId: string | null;
   evaluatorEmployeeId: string | null;

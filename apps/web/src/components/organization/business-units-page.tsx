@@ -1,12 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EntityEditorShell } from "@/components/organization/entity-editor-shell";
 import { FormSelect } from "@/components/organization/form-select";
 import { OrgStatusBadge } from "@/components/organization/status-badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -25,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCompanyId } from "@/hooks/use-company-id";
 import { getErrorMessage } from "@/lib/api/errors";
 import { organizationApi, orgKeys } from "@/lib/api/organization";
+import { notifyError, notifySuccess } from "@/lib/ui/notify";
 import type {
   BusinessUnit,
   OrganizationEntityStatus,
@@ -51,6 +59,7 @@ export function BusinessUnitsPageClient() {
   const [editing, setEditing] = useState<BusinessUnit | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BusinessUnit | null>(null);
 
   const query = useQuery({
     queryKey: orgKeys.businessUnits(companyId),
@@ -80,6 +89,26 @@ export function BusinessUnitsPageClient() {
     },
     onError: (error) => {
       setFormError(getErrorMessage(error, "No se pudo guardar."));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (unit: BusinessUnit) =>
+      organizationApi.deleteBusinessUnit(unit.id),
+    onSuccess: async (_result, unit) => {
+      await queryClient.invalidateQueries({
+        queryKey: orgKeys.businessUnits(companyId),
+      });
+      if (editing?.id === unit.id) {
+        setOpen(false);
+        setEditing(null);
+        setForm(emptyForm);
+      }
+      setPendingDelete(null);
+      notifySuccess("Unidad de negocio eliminada");
+    },
+    onError: (error) => {
+      notifyError(error, "No se pudo eliminar la unidad de negocio.");
     },
   });
 
@@ -167,6 +196,17 @@ export function BusinessUnitsPageClient() {
                       <Pencil className="h-4 w-4" />
                       Editar
                     </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      onClick={() => setPendingDelete(unit)}
+                      aria-label={`Eliminar ${unit.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Eliminar
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -240,6 +280,43 @@ export function BusinessUnitsPageClient() {
           </div>
         </form>
       </EntityEditorShell>
+
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(next) => {
+          if (!next && !deleteMutation.isPending) setPendingDelete(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar unidad de negocio</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              Vas a eliminar {pendingDelete?.name}. Solo se puede si no tiene
+              áreas ni colaboradores.
+            </p>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deleteMutation.isPending}
+              onClick={() => setPendingDelete(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!pendingDelete || deleteMutation.isPending}
+              onClick={() => {
+                if (pendingDelete) deleteMutation.mutate(pendingDelete);
+              }}
+            >
+              {deleteMutation.isPending ? "Eliminando…" : "Eliminar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

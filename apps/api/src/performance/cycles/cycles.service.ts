@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../../core/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { closeCycleBlockedMessage } from '../cycle-close-message';
 import {
   isCycleMetadataEditable,
   isCycleStructurallyEditable,
@@ -554,9 +555,7 @@ export class CyclesService {
         },
       });
     if (activeParticipants > 0) {
-      throw new BadRequestException(
-        `Cannot close cycle while ${activeParticipants} participant(s) are still ACTIVE. Calculate results or exclude them first.`,
-      );
+      throw new BadRequestException(closeCycleBlockedMessage(activeParticipants));
     }
 
     return this.transitionStatus(

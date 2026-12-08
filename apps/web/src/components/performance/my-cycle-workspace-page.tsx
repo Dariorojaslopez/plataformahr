@@ -230,6 +230,14 @@ function PhaseSection({
           </>
         ) : null}
 
+        {phase.kind === "SELF_EVALUATION" || phase.kind === "CLOSING" ? (
+          <GoalDefinitionForm
+            cycleId={group.cycleId}
+            pdiOnly
+            forceReadOnly={!phaseEditable}
+          />
+        ) : null}
+
         {phase.kind === "CLOSING" ? (
           <ClosingSessionForm
             cycleId={group.cycleId}
@@ -324,13 +332,7 @@ function CycleGoalsPanel({
   }
 
   if (mineQuery.isError) {
-    return (
-      <ErrorState
-        title="No se pudieron cargar los objetivos"
-        description={getErrorMessage(mineQuery.error, "Error al cargar.")}
-        onRetry={() => void mineQuery.refetch()}
-      />
-    );
+    return null;
   }
 
   const goals = (mineQuery.data?.items ?? []).filter(

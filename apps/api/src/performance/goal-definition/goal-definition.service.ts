@@ -233,6 +233,7 @@ export class GoalDefinitionService {
         structureUnlocked: true,
         unlockedGoalIds: true,
         reviewStatus: true,
+        followUpLockedAt: true,
       },
     });
     const participantPhase =
@@ -270,7 +271,21 @@ export class GoalDefinitionService {
           'La definición ya fue enviada a aprobación',
         );
       }
-      if (!followUpEditable && unlockedGoalIds.size === 0) {
+      if (definition.followUpLockedAt) {
+        if (ctx.cycle.status !== PerformanceCycleStatus.ACTIVE) {
+          throw new ForbiddenException(
+            'El seguimiento ya fue guardado y el ciclo no admite más cambios.',
+          );
+        }
+        await this.prisma.$transaction(async (tx) => {
+          if (dto.pdi?.name?.trim()) {
+            await this.upsertPdi(tx, companyId, ctx, dto.pdi);
+          }
+        });
+        return;
+      }
+      const cycleActive = ctx.cycle.status === PerformanceCycleStatus.ACTIVE;
+      if (!followUpEditable && unlockedGoalIds.size === 0 && !cycleActive) {
         throw new ForbiddenException(
           'La definición está bloqueada. Solo el seguimiento permite actualizar el estado de avance.',
         );
@@ -278,6 +293,8 @@ export class GoalDefinitionService {
       await this.prisma.$transaction(async (tx) => {
         if (followUpEditable) {
           await this.persistFollowUp(tx, companyId, ctx, dto);
+        } else if (cycleActive && dto.pdi?.name?.trim()) {
+          await this.upsertPdi(tx, companyId, ctx, dto.pdi);
         }
         if (unlockedGoalIds.size === 0) return;
         const scales = await this.loadActiveScales(tx, companyId);
@@ -566,27 +583,31 @@ export class GoalDefinitionService {
       }
     }
 
-    if (dto.pdi) {
-      const existing = await tx.performanceIndividualDevelopmentPlan.findUnique(
-        {
-          where: {
-            cycleId_employeeId: {
-              cycleId: ctx.cycle.id,
-              employeeId: ctx.employee.id,
-            },
+    if (dto.pdi?.name?.trim()) {
+      await this.upsertPdi(tx, companyId, ctx, dto.pdi);
+    }
+
+    if (dto.lockFollowUp) {
+      if (!dto.followUpDate) {
+        throw new BadRequestException('Selecciona la fecha del seguimiento.');
+      }
+      await tx.performanceGoalDefinition.upsert({
+        where: {
+          cycleId_employeeId: {
+            cycleId: ctx.cycle.id,
+            employeeId: ctx.employee.id,
           },
         },
-      );
-      if (!existing) return;
-      await tx.performanceIndividualDevelopmentPlan.update({
-        where: { id: existing.id },
-        data: {
-          progressPercent: clampProgressPercent(dto.pdi.progressPercent),
-          progressNotes:
-            emptyToNull(dto.pdi.progressNotes) ?? existing.progressNotes,
-          strengths: emptyToNull(dto.pdi.strengths) ?? existing.strengths,
-          improvements:
-            emptyToNull(dto.pdi.improvements) ?? existing.improvements,
+        create: {
+          companyId,
+          cycleId: ctx.cycle.id,
+          employeeId: ctx.employee.id,
+          followUpDate: parseDateOnly(dto.followUpDate, 'followUpDate'),
+          followUpLockedAt: new Date(),
+        },
+        update: {
+          followUpDate: parseDateOnly(dto.followUpDate, 'followUpDate'),
+          followUpLockedAt: new Date(),
         },
       });
     }
@@ -886,6 +907,8 @@ export class GoalDefinitionService {
         reviewComment: true,
         structureUnlocked: true,
         unlockedGoalIds: true,
+        followUpDate: true,
+        followUpLockedAt: true,
       },
     });
     return row;
@@ -1191,6 +1214,7 @@ export class GoalDefinitionService {
       canRequestEdit:
         Boolean(submittedAt) &&
         followUpEditable &&
+        !definition?.followUpLockedAt &&
         !definition?.structureUnlocked &&
         !pendingEdit,
       canAddFinishedGoal:
@@ -1199,7 +1223,11 @@ export class GoalDefinitionService {
           (goal) => goal.progressStatus === GoalProgressStatus.FINISHED,
         ),
       editable: definitionEditable,
-      progressEditable: followUpEditable,
+      progressEditable: followUpEditable && !definition?.followUpLockedAt,
+      followUpDate: definition?.followUpDate
+        ? definition.followUpDate.toISOString().slice(0, 10)
+        : null,
+      followUpLocked: Boolean(definition?.followUpLockedAt),
       organizationalGoals: orgGoals.map((goal) => this.serializeGoal(goal)),
       assignedFromCascade: assignedFromCascade.map((goal) =>
         this.serializeGoal(goal),

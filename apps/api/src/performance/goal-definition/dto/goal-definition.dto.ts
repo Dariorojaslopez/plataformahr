@@ -190,4 +190,13 @@ export class SaveGoalDefinitionDto {
   @ValidateNested()
   @Type(() => GoalDefinitionPdiDto)
   pdi?: GoalDefinitionPdiDto | null;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value != null && value !== '')
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  followUpDate?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  lockFollowUp?: boolean;
 }

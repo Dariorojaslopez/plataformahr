@@ -25,6 +25,17 @@ export type SnapshotCompetencyView = {
   scoreBreakdown: EvaluationCompetencyScoreBreakdown | null;
 };
 
+/** Shows the scale label once when it repeats the numeric value ("1 — 1"). */
+export function scaleLevelCaption(level: {
+  value: number;
+  label: string;
+}): string {
+  const label = level.label.trim();
+  const value = String(level.value);
+  if (!label || label === value) return label || value;
+  return `${value} — ${label}`;
+}
+
 /**
  * Maps evaluation competency snapshots for display.
  * Must use evaluation.competencies only — never the live catalog.

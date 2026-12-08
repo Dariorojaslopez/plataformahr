@@ -2001,6 +2001,8 @@ model PerformanceGoalDefinition {
   reviewedByEmployeeId String?                     @db.Uuid
   structureUnlocked    Boolean                     @default(false)
   unlockedGoalIds      String[]                    @default([])
+  followUpDate         DateTime?                   @db.Date
+  followUpLockedAt     DateTime?
   createdAt            DateTime                    @default(now())
   updatedAt            DateTime                    @updatedAt
 

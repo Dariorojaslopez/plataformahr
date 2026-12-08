@@ -529,6 +529,12 @@ export type SaveEvaluationResponseInput = {
   comment?: string | null;
 };
 
+export type SaveGoalRatingInput = {
+  scaleLevelId?: string;
+  ratingValue?: number;
+  comment?: string | null;
+};
+
 export type SaveEvaluationResponseResult = {
   id: string;
   evaluationId: string;
@@ -960,6 +966,9 @@ export type EvaluationGoalItem = {
   scale: {
     id: string;
     name: string;
+    format?: string | null;
+    minValue?: string | null;
+    maxValue?: string | null;
     levels: Array<{
       id: string;
       value: number;
@@ -994,6 +1003,8 @@ export type GoalDefinitionWorkspace = {
   canAddFinishedGoal?: boolean;
   editable: boolean;
   progressEditable: boolean;
+  followUpDate?: string | null;
+  followUpLocked?: boolean;
   organizationalGoals: GoalDefinitionGoal[];
   assignedFromCascade: GoalDefinitionGoal[];
   individualGoals: GoalDefinitionGoal[];
@@ -1041,4 +1052,6 @@ export type SaveGoalDefinitionInput = {
     improvements?: string | null;
     progressPercent: number;
   } | null;
+  followUpDate?: string | null;
+  lockFollowUp?: boolean;
 };

@@ -89,6 +89,15 @@ export function CompetenciesPageClient() {
     queryFn: () => organizationApi.listJobLevels(),
   });
 
+  const scalesQuery = useQuery({
+    queryKey: performanceKeys.scales(companyId, {
+      status: "ACTIVE",
+      limit: 100,
+    }),
+    queryFn: () =>
+      performanceApi.listScales({ status: "ACTIVE", limit: 100 }),
+  });
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!form.name.trim()) {
@@ -96,6 +105,9 @@ export function CompetenciesPageClient() {
       }
       if (!form.jobLevelId) {
         throw new Error("El nivel es obligatorio.");
+      }
+      if (!form.defaultScaleId) {
+        throw new Error("La escala de calificación es obligatoria.");
       }
       if (editing) {
         return performanceApi.updateCompetency(
@@ -368,6 +380,26 @@ export function CompetenciesPageClient() {
                 label: level.name,
               }))}
             hint="Nivel al que queda asignada esta competencia."
+          />
+          <FormSelect
+            id="comp-default-scale"
+            label="Escala de calificación"
+            required
+            value={form.defaultScaleId}
+            onChange={(defaultScaleId) =>
+              setForm((f) => ({ ...f, defaultScaleId }))
+            }
+            placeholder="Seleccionar escala"
+            options={(scalesQuery.data?.items ?? [])
+              .filter(
+                (scale) =>
+                  scale.status === "ACTIVE" || scale.id === form.defaultScaleId,
+              )
+              .map((scale) => ({
+                value: scale.id,
+                label: scale.name,
+              }))}
+            hint="Escala con la que se califica esta competencia."
           />
           {formError ? (
             <p className="text-sm text-destructive" role="alert">

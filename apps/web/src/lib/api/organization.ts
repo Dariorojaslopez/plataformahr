@@ -76,6 +76,11 @@ export const organizationApi = {
       body,
     }),
 
+  deleteBusinessUnit: (id: string) =>
+    apiRequest<{ deleted: true }>(`/organization/business-units/${id}`, {
+      method: "DELETE",
+    }),
+
   listAreas: () => apiRequest<Area[]>("/organization/areas"),
 
   getAreaTree: () => apiRequest<AreaTreeNode[]>("/organization/areas/tree"),
