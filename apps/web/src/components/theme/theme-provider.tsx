@@ -7,7 +7,13 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { forcedThemeForPath } from "@/lib/theme";
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({
+  children,
+  nonce,
+}: {
+  children: ReactNode;
+  nonce?: string;
+}) {
   const pathname = usePathname();
   return (
     <NextThemesProvider
@@ -15,6 +21,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
+      nonce={nonce}
       forcedTheme={forcedThemeForPath(pathname)}
     >
       {children}

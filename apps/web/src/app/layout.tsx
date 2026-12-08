@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LocaleProvider } from "@/i18n/locale-provider";
@@ -26,17 +27,19 @@ export const metadata: Metadata = {
   description: "Plataforma de talento: organización, ATS y performance.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang="es" suppressHydrationWarning className="h-full">
       <body
         className={`${geistSans.variable} ${geistMono.variable} min-h-full bg-background font-sans text-foreground antialiased`}
       >
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <LocaleProvider>
             <SessionProvider>
               <QueryProvider>
