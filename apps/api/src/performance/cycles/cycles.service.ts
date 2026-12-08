@@ -525,7 +525,11 @@ export class CyclesService {
           data: { status: GoalCycleStatus.ACTIVE },
         });
       }
-      await this.participants.materializePendingEvaluationsTx(tx, companyId, id);
+      await this.participants.materializePendingEvaluationsTx(
+        tx,
+        companyId,
+        id,
+      );
       return tx.performanceCycle.findFirstOrThrow({
         where: { id, companyId },
         include: CYCLE_INCLUDE,
@@ -555,7 +559,9 @@ export class CyclesService {
         },
       });
     if (activeParticipants > 0) {
-      throw new BadRequestException(closeCycleBlockedMessage(activeParticipants));
+      throw new BadRequestException(
+        closeCycleBlockedMessage(activeParticipants),
+      );
     }
 
     return this.transitionStatus(
@@ -1034,7 +1040,10 @@ export class CyclesService {
     };
   }
 
-  private resolvePassingScore(value: number | undefined, range: number): Prisma.Decimal {
+  private resolvePassingScore(
+    value: number | undefined,
+    range: number,
+  ): Prisma.Decimal {
     const score = value ?? 70;
     if (score < 0 || score > range) {
       throw new BadRequestException(

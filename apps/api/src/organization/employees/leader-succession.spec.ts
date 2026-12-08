@@ -30,11 +30,13 @@ type EvaluationRow = {
   status: PerformanceEvaluationStatus;
 };
 
+function isNotFilter(value: unknown): value is { not: unknown } {
+  return Boolean(value) && typeof value === 'object' && 'not' in value;
+}
+
 function matches(row: Record<string, unknown>, where: Record<string, unknown>) {
   return Object.entries(where).every(([key, value]) => {
-    if (value && typeof value === 'object' && 'not' in value) {
-      return row[key] !== (value as { not: unknown }).not;
-    }
+    if (isNotFilter(value)) return row[key] !== value.not;
     return row[key] === value;
   });
 }
@@ -46,24 +48,28 @@ function fakeDb(seed: {
 }) {
   return {
     employee: {
-      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-        seed.employees.find((row) => matches(row, where)) ?? null,
+      findFirst: ({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(
+          seed.employees.find((row) => matches(row, where)) ?? null,
+        ),
     },
     employeeReportingLine: {
-      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-        seed.lines.find((row) => matches(row, where)) ?? null,
-      findMany: async ({ where }: { where: Record<string, unknown> }) =>
-        seed.lines.filter((row) => matches(row, where)),
-      delete: async ({ where }: { where: { id: string } }) => {
+      findFirst: ({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(seed.lines.find((row) => matches(row, where)) ?? null),
+      findMany: ({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(seed.lines.filter((row) => matches(row, where))),
+      delete: ({ where }: { where: { id: string } }) => {
         const index = seed.lines.findIndex((row) => row.id === where.id);
         if (index >= 0) seed.lines.splice(index, 1);
+        return Promise.resolve();
       },
-      create: async ({ data }: { data: Omit<LineRow, 'id'> }) => {
+      create: ({ data }: { data: Omit<LineRow, 'id'> }) => {
         seed.lines.push({ ...data, id: `line-${seed.lines.length + 1}` });
+        return Promise.resolve();
       },
     },
     performanceEvaluation: {
-      updateMany: async ({
+      updateMany: ({
         where,
         data,
       }: {
@@ -75,6 +81,7 @@ function fakeDb(seed: {
             row.evaluatorEmployeeId = data.evaluatorEmployeeId;
           }
         }
+        return Promise.resolve();
       },
     },
   };
@@ -145,7 +152,8 @@ describe('reassignReportsIfLeaderVacant', () => {
     expect(
       lines
         .filter(
-          (row) => row.employeeId === 'report-1' || row.employeeId === 'report-2',
+          (row) =>
+            row.employeeId === 'report-1' || row.employeeId === 'report-2',
         )
         .map((row) => row.managerEmployeeId),
     ).toEqual(['boss', 'boss']);

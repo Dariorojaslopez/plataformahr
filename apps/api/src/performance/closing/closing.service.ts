@@ -41,76 +41,79 @@ export class ClosingService {
     }
     await this.assertParticipant(companyId, cycleId, subjectId);
 
-    const [employee, session, pdi, result, goals, evaluations] = await Promise.all([
-      this.prisma.employee.findFirst({
-        where: { id: subjectId, companyId, deletedAt: null },
-        select: { id: true, firstName: true, lastName: true },
-      }),
-      this.prisma.performanceClosingSession.findUnique({
-        where: { cycleId_employeeId: { cycleId, employeeId: subjectId } },
-      }),
-      this.prisma.performanceIndividualDevelopmentPlan.findUnique({
-        where: { cycleId_employeeId: { cycleId, employeeId: subjectId } },
-        include: { competency: { select: { name: true } } },
-      }),
-      this.prisma.performanceResult.findFirst({
-        where: { companyId, cycleId, employeeId: subjectId },
-        orderBy: { updatedAt: 'desc' },
-      }),
-      cycle.goalCycleId
-        ? this.prisma.goal.findMany({
-            where: {
-              companyId,
-              cycleId: cycle.goalCycleId,
-              OR: [
-                { assignments: { some: { employeeId: subjectId } } },
-                { type: 'COMPANY' },
-              ],
-            },
-            select: {
-              id: true,
-              title: true,
-              type: true,
-              weight: true,
-              targetValue: true,
-              progressStatus: true,
-              ratings: {
-                where: {
-                  evaluation: { cycleId, employeeId: subjectId },
-                },
-                include: {
-                  evaluation: { select: { type: true } },
-                  scaleLevel: { select: { label: true, value: true } },
+    const [employee, session, pdi, result, goals, evaluations] =
+      await Promise.all([
+        this.prisma.employee.findFirst({
+          where: { id: subjectId, companyId, deletedAt: null },
+          select: { id: true, firstName: true, lastName: true },
+        }),
+        this.prisma.performanceClosingSession.findUnique({
+          where: { cycleId_employeeId: { cycleId, employeeId: subjectId } },
+        }),
+        this.prisma.performanceIndividualDevelopmentPlan.findUnique({
+          where: { cycleId_employeeId: { cycleId, employeeId: subjectId } },
+          include: { competency: { select: { name: true } } },
+        }),
+        this.prisma.performanceResult.findFirst({
+          where: { companyId, cycleId, employeeId: subjectId },
+          orderBy: { updatedAt: 'desc' },
+        }),
+        cycle.goalCycleId
+          ? this.prisma.goal.findMany({
+              where: {
+                companyId,
+                cycleId: cycle.goalCycleId,
+                OR: [
+                  { assignments: { some: { employeeId: subjectId } } },
+                  { type: 'COMPANY' },
+                ],
+              },
+              select: {
+                id: true,
+                title: true,
+                type: true,
+                weight: true,
+                targetValue: true,
+                progressStatus: true,
+                ratings: {
+                  where: {
+                    evaluation: { cycleId, employeeId: subjectId },
+                  },
+                  include: {
+                    evaluation: { select: { type: true } },
+                    scaleLevel: { select: { label: true, value: true } },
+                  },
                 },
               },
-            },
-            orderBy: { title: 'asc' },
-          })
-        : Promise.resolve([]),
-      this.prisma.performanceEvaluation.findMany({
-        where: {
-          companyId,
-          cycleId,
-          employeeId: subjectId,
-          type: { in: ['SELF', 'MANAGER'] },
-        },
-        select: {
-          type: true,
-          competencies: {
-            orderBy: { order: 'asc' },
-            select: {
-              name: true,
-              response: {
-                select: {
-                  ratingValue: true,
-                  selectedScaleLevel: { select: { label: true, value: true } },
+              orderBy: { title: 'asc' },
+            })
+          : Promise.resolve([]),
+        this.prisma.performanceEvaluation.findMany({
+          where: {
+            companyId,
+            cycleId,
+            employeeId: subjectId,
+            type: { in: ['SELF', 'MANAGER'] },
+          },
+          select: {
+            type: true,
+            competencies: {
+              orderBy: { order: 'asc' },
+              select: {
+                name: true,
+                response: {
+                  select: {
+                    ratingValue: true,
+                    selectedScaleLevel: {
+                      select: { label: true, value: true },
+                    },
+                  },
                 },
               },
             },
           },
-        },
-      }),
-    ]);
+        }),
+      ]);
     if (!employee) throw new NotFoundException('Colaborador no encontrado');
 
     const phases = buildCyclePhases(cycle);
@@ -212,7 +215,9 @@ export class ClosingService {
           strengthsOpportunities: current.isSubject
             ? (emptyToNull(dto.strengthsOpportunities) ?? null)
             : null,
-          comments: current.isSubject ? (emptyToNull(dto.comments) ?? null) : null,
+          comments: current.isSubject
+            ? (emptyToNull(dto.comments) ?? null)
+            : null,
           leaderObservations: current.isSubject
             ? null
             : (emptyToNull(dto.leaderObservations) ?? null),
@@ -310,7 +315,11 @@ export class ClosingService {
         employeeId: actor.id,
         status: 'CALCULATED',
       },
-      data: { status: 'RELEASED', releasedAt: new Date(), releasedByUserId: userId },
+      data: {
+        status: 'RELEASED',
+        releasedAt: new Date(),
+        releasedByUserId: userId,
+      },
     });
     await this.audit.create({
       action: PERFORMANCE_AUDIT.CLOSING_SESSION_ACCEPTED,
@@ -322,7 +331,12 @@ export class ClosingService {
     return this.get(companyId, userId, cycleId);
   }
 
-  async acceptLeader(companyId: string, userId: string, cycleId: string, employeeId: string) {
+  async acceptLeader(
+    companyId: string,
+    userId: string,
+    cycleId: string,
+    employeeId: string,
+  ) {
     const current = await this.get(companyId, userId, cycleId, employeeId);
     if (!current.canAcceptLeader) {
       throw new ForbiddenException(
@@ -419,8 +433,7 @@ function competencyScores(
 ) {
   const manager = evaluations.find((item) => item.type === 'MANAGER');
   const self = evaluations.find((item) => item.type === 'SELF');
-  const source =
-    manager && manager.competencies.length > 0 ? manager : self;
+  const source = manager && manager.competencies.length > 0 ? manager : self;
   return (source?.competencies ?? []).map((item) => {
     const level = item.response?.selectedScaleLevel;
     const label = level?.label?.trim() ?? '';

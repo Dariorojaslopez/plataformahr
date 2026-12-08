@@ -22,7 +22,11 @@ import { createPerformanceNotification } from '../inbox/notify';
 import { AuditService } from '../../core/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isGoalsCascadeEnabled } from '../../goals/goals.cascade';
-import { decimalToString, emptyToNull, parseDateOnly } from '../performance.helpers';
+import {
+  decimalToString,
+  emptyToNull,
+  parseDateOnly,
+} from '../performance.helpers';
 import { PERFORMANCE_AUDIT } from '../performance.constants';
 import {
   buildCyclePhases,
@@ -51,7 +55,13 @@ import { resolveGoalTarget } from './goal-target';
 
 const GOAL_INCLUDE = {
   scale: {
-    select: { id: true, name: true, kind: true, format: true, currencyCode: true },
+    select: {
+      id: true,
+      name: true,
+      kind: true,
+      format: true,
+      currencyCode: true,
+    },
   },
   targetScaleLevel: { select: { id: true, value: true, label: true } },
   parentGoal: { select: { id: true, title: true } },
@@ -301,7 +311,12 @@ export class GoalDefinitionService {
         const scaleIds = new Set(scales.keys());
         for (const item of dto.individualGoals) {
           if (!item.id || !unlockedGoalIds.has(item.id)) continue;
-          const scale = this.scaleForItem(item.scaleId, scales, scaleIds, false);
+          const scale = this.scaleForItem(
+            item.scaleId,
+            scales,
+            scaleIds,
+            false,
+          );
           await this.upsertOwnedGoal(tx, {
             companyId,
             userId: ctx.userId,
@@ -1046,19 +1061,19 @@ export class GoalDefinitionService {
     const definitionEditable =
       returnedAfterRejection ||
       ((!submittedAt || Boolean(definition?.structureUnlocked)) &&
-      (canEditGoalsInCyclePhase({
-        cycleStatus: ctx.cycle.status,
-        phases,
-        kind: 'GOAL_DEFINITION',
-        forcedPhase: participantPhase?.forcedPhase,
-      }) ||
-        (Boolean(definition?.structureUnlocked) &&
-          canEditGoalsInCyclePhase({
-            cycleStatus: ctx.cycle.status,
-            phases,
-            kind: 'FOLLOW_UP',
-            forcedPhase: participantPhase?.forcedPhase,
-          }))));
+        (canEditGoalsInCyclePhase({
+          cycleStatus: ctx.cycle.status,
+          phases,
+          kind: 'GOAL_DEFINITION',
+          forcedPhase: participantPhase?.forcedPhase,
+        }) ||
+          (Boolean(definition?.structureUnlocked) &&
+            canEditGoalsInCyclePhase({
+              cycleStatus: ctx.cycle.status,
+              phases,
+              kind: 'FOLLOW_UP',
+              forcedPhase: participantPhase?.forcedPhase,
+            }))));
     const followUpEditable = canEditGoalsInCyclePhase({
       cycleStatus: ctx.cycle.status,
       phases,

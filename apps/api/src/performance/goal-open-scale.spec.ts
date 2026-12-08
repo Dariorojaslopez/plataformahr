@@ -3,7 +3,9 @@ import { ratingForOpenScale } from './goal-open-scale';
 
 describe('ratingForOpenScale', () => {
   it('accepts a percentage inside the scale and rounds it', () => {
-    expect(ratingForOpenScale({ ratingValue: 95.4, min: 0, max: 100 })).toBe(95);
+    expect(ratingForOpenScale({ ratingValue: 95.4, min: 0, max: 100 })).toBe(
+      95,
+    );
   });
 
   it('rejects a value outside the scale', () => {

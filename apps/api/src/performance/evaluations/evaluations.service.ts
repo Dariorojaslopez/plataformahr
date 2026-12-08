@@ -557,7 +557,12 @@ export class EvaluationsService {
           : dto.comment == null || dto.comment.trim() === ''
             ? null
             : dto.comment.trim();
-      const scored = await this.resolveGoalScore(tx, companyId, goal.scale, dto);
+      const scored = await this.resolveGoalScore(
+        tx,
+        companyId,
+        goal.scale,
+        dto,
+      );
       const rating = await tx.performanceGoalRating.upsert({
         where: { evaluationId_goalId: { evaluationId, goalId } },
         create: {
@@ -598,11 +603,7 @@ export class EvaluationsService {
     };
   }
 
-  async submit(
-    companyId: string,
-    userId: string,
-    evaluationId: string,
-  ) {
+  async submit(companyId: string, userId: string, evaluationId: string) {
     const actorEmployee = await this.resolveActorEmployee(companyId, userId);
     if (!actorEmployee) {
       throw new ForbiddenException(
@@ -699,7 +700,8 @@ export class EvaluationsService {
         const rated = new Set(
           ratings
             .filter(
-              (row) => row.selectedScaleLevelId != null || row.ratingValue != null,
+              (row) =>
+                row.selectedScaleLevelId != null || row.ratingValue != null,
             )
             .map((row) => row.goalId),
         );
@@ -887,10 +889,12 @@ export class EvaluationsService {
     evaluationType: PerformanceEvaluationType,
     cycle: CyclePhaseSource,
   ) {
-    const participant = await this.prisma.performanceCycleParticipant.findFirst({
-      where: { id: participantId, companyId },
-      select: { forcedPhase: true },
-    });
+    const participant = await this.prisma.performanceCycleParticipant.findFirst(
+      {
+        where: { id: participantId, companyId },
+        select: { forcedPhase: true },
+      },
+    );
     const phases = buildCyclePhases(cycle);
     if (
       !canEditEvaluationInCyclePhase({
@@ -1264,22 +1268,22 @@ export class EvaluationsService {
     });
     const organizationalGoals =
       includeGoals && cycle?.goalCycleId
-      ? await this.prisma.goal.findMany({
-          where: {
-            companyId: evaluation.companyId,
-            cycleId: cycle.goalCycleId,
-            type: GoalType.COMPANY,
-          },
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            weight: true,
-            targetValue: true,
-          },
-          orderBy: { title: 'asc' },
-        })
-      : [];
+        ? await this.prisma.goal.findMany({
+            where: {
+              companyId: evaluation.companyId,
+              cycleId: cycle.goalCycleId,
+              type: GoalType.COMPANY,
+            },
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              weight: true,
+              targetValue: true,
+            },
+            orderBy: { title: 'asc' },
+          })
+        : [];
     const otherEvaluations =
       evaluation.type === PerformanceEvaluationType.MANAGER
         ? await this.prisma.performanceEvaluation.findMany({
@@ -1287,7 +1291,12 @@ export class EvaluationsService {
               companyId: evaluation.companyId,
               cycleId: evaluation.cycleId,
               employeeId: evaluation.employeeId,
-              type: { notIn: [PerformanceEvaluationType.SELF, PerformanceEvaluationType.MANAGER] },
+              type: {
+                notIn: [
+                  PerformanceEvaluationType.SELF,
+                  PerformanceEvaluationType.MANAGER,
+                ],
+              },
               status: PerformanceEvaluationStatus.SUBMITTED,
             },
             select: {
@@ -1354,8 +1363,10 @@ export class EvaluationsService {
       return { selectedScaleLevelId: level.id, ratingValue: level.value };
     }
 
-    const min = scale.minValue != null ? Number(scale.minValue.toString()) : null;
-    const max = scale.maxValue != null ? Number(scale.maxValue.toString()) : null;
+    const min =
+      scale.minValue != null ? Number(scale.minValue.toString()) : null;
+    const max =
+      scale.maxValue != null ? Number(scale.maxValue.toString()) : null;
     return {
       selectedScaleLevelId: null,
       ratingValue: ratingForOpenScale({

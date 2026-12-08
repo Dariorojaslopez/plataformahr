@@ -8,7 +8,9 @@ describe('closeCycleBlockedMessage', () => {
   });
 
   it('names several active participants in Spanish', () => {
-    expect(closeCycleBlockedMessage(5)).toContain('5 participantes siguen activos');
+    expect(closeCycleBlockedMessage(5)).toContain(
+      '5 participantes siguen activos',
+    );
     expect(closeCycleBlockedMessage(5)).not.toMatch(/ACTIVE|Cannot close/i);
   });
 });
