@@ -4,9 +4,13 @@ import type { NextConfig } from "next";
 /**
  * Security headers for the Next.js app.
  * API owns CORS/cookies; CSP here is for the browser document origin only.
- * `unsafe-inline` / `unsafe-eval` kept minimal for Next.js runtime needs.
+ * `unsafe-inline` stays because Next.js injects inline scripts.
+ * `unsafe-eval` is only for the development runtime.
  */
 const isDev = process.env.NODE_ENV !== "production";
+const scriptSrc = isDev
+  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+  : "script-src 'self' 'unsafe-inline'";
 const connectSrc = isDev
   ? "connect-src 'self' http://localhost:3001 https:"
   : "connect-src 'self' https:";
@@ -32,6 +36,10 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains",
+  },
+  {
     key: "Permissions-Policy",
     value: "camera=(), microphone=(self), geolocation=()",
   },
@@ -39,7 +47,7 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline'",
       imgSrc,
       "font-src 'self' data:",
