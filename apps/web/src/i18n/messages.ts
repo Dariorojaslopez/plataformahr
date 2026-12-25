@@ -466,6 +466,11 @@ const en: Dictionary = {
     "No configuration shortcuts are enabled for this company.",
   "No hay accesos habilitados para tu rol en esta compañía.":
     "No shortcuts are enabled for your role in this company.",
+  "Página en mantenimiento": "Page under maintenance",
+  "Sistema en mantenimiento": "System under maintenance",
+  "Estamos realizando mejoras en la plataforma. Vuelve a intentarlo en unos minutos.":
+    "We are improving the platform. Please try again in a few minutes.",
+  "Gracias por tu paciencia.": "Thank you for your patience.",
 };
 
 const pt: Dictionary = {
@@ -952,6 +957,11 @@ const pt: Dictionary = {
     "Não há atalhos de configuração habilitados nesta empresa.",
   "No hay accesos habilitados para tu rol en esta compañía.":
     "Não há atalhos habilitados para o seu papel nesta empresa.",
+  "Página en mantenimiento": "Página em manutenção",
+  "Sistema en mantenimiento": "Sistema em manutenção",
+  "Estamos realizando mejoras en la plataforma. Vuelve a intentarlo en unos minutos.":
+    "Estamos melhorando a plataforma. Tente novamente em alguns minutos.",
+  "Gracias por tu paciencia.": "Obrigado pela sua paciência.",
 };
 
 const fr: Dictionary = {
@@ -1432,6 +1442,11 @@ const fr: Dictionary = {
     "Aucun raccourci de configuration n’est activé pour cette entreprise.",
   "No hay accesos habilitados para tu rol en esta compañía.":
     "Aucun raccourci n’est activé pour votre rôle dans cette entreprise.",
+  "Página en mantenimiento": "Page en maintenance",
+  "Sistema en mantenimiento": "Système en maintenance",
+  "Estamos realizando mejoras en la plataforma. Vuelve a intentarlo en unos minutos.":
+    "Nous améliorons la plateforme. Réessayez dans quelques minutes.",
+  "Gracias por tu paciencia.": "Merci pour votre patience.",
 };
 
 const it: Dictionary = {
@@ -1911,6 +1926,11 @@ const it: Dictionary = {
     "Nessuna scorciatoia di configurazione è abilitata per questa azienda.",
   "No hay accesos habilitados para tu rol en esta compañía.":
     "Nessuna scorciatoia è abilitata per il tuo ruolo in questa azienda.",
+  "Página en mantenimiento": "Pagina in manutenzione",
+  "Sistema en mantenimiento": "Sistema in manutenzione",
+  "Estamos realizando mejoras en la plataforma. Vuelve a intentarlo en unos minutos.":
+    "Stiamo migliorando la piattaforma. Riprova tra qualche minuto.",
+  "Gracias por tu paciencia.": "Grazie per la pazienza.",
 };
 
 export const TRANSLATIONS: Record<Exclude<AppLocale, "es">, Dictionary> = {

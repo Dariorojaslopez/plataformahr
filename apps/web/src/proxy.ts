@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  MAINTENANCE_PATH,
+  shouldRedirectToMaintenance,
+} from "@/lib/maintenance";
+import {
   apiOriginForImgSrc,
   buildContentSecurityPolicy,
 } from "@/lib/security/content-security-policy";
@@ -12,6 +16,15 @@ export function proxy(request: NextRequest) {
     isDev,
     apiImgOrigin: apiOriginForImgSrc(),
   });
+
+  if (shouldRedirectToMaintenance(request.nextUrl.pathname)) {
+    const maintenanceUrl = request.nextUrl.clone();
+    maintenanceUrl.pathname = MAINTENANCE_PATH;
+    maintenanceUrl.search = "";
+    const redirect = NextResponse.redirect(maintenanceUrl);
+    redirect.headers.set("Content-Security-Policy", contentSecurityPolicy);
+    return redirect;
+  }
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
