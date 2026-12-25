@@ -42,8 +42,8 @@ overrides:
   'handlebars@<=4.7.9': '4.7.10'
   # source-map-js <1.2.2 (GHSA-68fv-2mgg-jv7q) via webpack/postcss.
   'source-map-js@<1.2.2': '1.2.2'
-  # vite 8.2.0–8.2.3 (GHSA-587h-7wmj-h5pm).
-  'vite@>=8.2.0 <8.2.4': '8.2.4'
+  # vite 8.2.0–8.2.4 (GHSA-587h-7wmj-h5pm, GHSA-p4f5-76q4-ffq7). 8.2.5 no está en npm.
+  'vite@>=8.2.0 <8.2.6': '8.2.6'
   # markdown-it <14.3.3 (GHSA-gfr2-rv44-r23c) via prosemirror-markdown.
   'markdown-it@>=14 <14.3.3': '14.3.3'
   # zod <4.6.6 (GHSA-mrhx-c7xc-m3w5) via eslint-plugin-react-hooks.
@@ -55,7 +55,9 @@ overrides:
   'brace-expansion@>=4 <5.0.12': '5.0.12'
   # cross-spawn <7.1.1 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f).
   'cross-spawn@>=7 <7.1.1': '7.1.1'
-  # unzipper <=0.12.3 (GHSA-2756-j7rr-9464) via exceljs.
-  'unzipper@<=0.12.3': '0.12.4'
+  # unzipper <=0.12.4 (GHSA-2756-j7rr-9464) via exceljs.
+  'unzipper@<=0.12.4': '0.12.5'
+  # parse5 >=7.0.0 <8.1.1 (GHSA-wp8c-jm64-5g84) via jsdom.
+  'parse5@>=7 <8.1.1': '8.1.1'
   # effect <=3.22.0 (GHSA-7589-6fvf-x4pw) via @prisma/config.
   'effect@<=3.22.0': '3.22.1'
